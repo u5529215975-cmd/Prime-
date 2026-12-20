@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Профиль семьи</title>
+<style>
+body{margin:0;padding:0 14px 90px;background:#000;color:#fff;font:16px -apple-system,sans-serif;text-align:center}
+.bar{position:fixed;top:0;left:0;right:0;z-index:5;padding:calc(env(safe-area-inset-top,0px) + 8px) 12px;text-align:left}
+.round,.pill{border:0;background:rgba(44,44,48,.92);color:#fff;font-weight:600}
+.round{width:44px;height:44px;border-radius:50%;font-size:24px;padding:0}
+.pill{border-radius:22px;padding:10px 18px;font-size:16px}
+.cover{height:170px;margin:0 -14px;background:linear-gradient(135deg,#0d3b40,#1c1c1e) center/cover}
+img.a{width:120px;height:120px;margin-top:-60px;border-radius:50%;border:4px solid #000;object-fit:cover;background:#1c1c1e;position:relative}
+h1{margin:8px 0 2px;font-size:28px}
+.gray{color:#8a8a8e}
+.addava{margin-top:8px;border:0;border-radius:16px;padding:8px 16px;background:#1c1c1e;color:#4fd1d9;font-size:15px}
+.actions{display:flex;gap:8px;margin:20px 0}
+.actions button{flex:1;border:0;border-radius:16px;background:#1c1c1e;color:#4fd1d9;padding:12px 0;font-size:13px}
+.actions i{display:block;font-style:normal;font-size:24px;margin-bottom:4px}
+.card{background:#1c1c1e;border-radius:18px;padding:6px 16px;margin-top:12px;text-align:left}
+.card.pad{padding:14px 16px}
+.card small{display:block;color:#8a8a8e;margin-bottom:4px}
+.card a{color:#4fd1d9;word-break:break-all}
+.row{display:flex;justify-content:space-between;padding:14px 0;border-top:1px solid #2c2c2e}
+.card>.row:first-child{border-top:0}
+.danger{color:#ff6b6b}
+.mem{display:flex;align-items:center;gap:8px;padding:8px 0;border-top:1px solid #2c2c2e}
+.mem img{width:40px;height:40px;border-radius:50%;object-fit:cover;background:#2c2c2e}
+.win{position:fixed;inset:0;z-index:30;background:#000;overflow:auto;box-sizing:border-box;padding:calc(env(safe-area-inset-top,0px) + 14px) 14px 60px;text-align:left}
+.win[hidden]{display:none}
+.win h3{margin:22px 0 6px}
+.win input,.win textarea{box-sizing:border-box;width:100%;padding:12px;margin:6px 0;border:0;border-radius:12px;background:#1c1c1e;color:#fff;font:16px -apple-system,sans-serif}
+.win input[type=checkbox]{width:auto;margin-right:10px;transform:scale(1.4)}
+.save{width:100%;padding:12px;border:0;border-radius:12px;background:#00adb5;color:#fff;font-weight:600;font-size:16px;margin:6px 0}
+.save.g{background:#2c2c2e}
+.mini{border:0;border-radius:10px;padding:7px 11px;background:#2c2c2e;color:#fff;font-size:14px}
+.mini.d{color:#ff6b6b}
+.empty:empty::before{content:"пока никого";color:#8a8a8e}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:12px 0}
+.stats div{background:#1c1c1e;border-radius:14px;padding:12px;text-align:center}
+.stats b{display:block;font-size:22px}
+.vid{background:#1c1c1e;border-radius:14px;overflow:hidden;margin-top:10px}
+.vid video{display:block;width:100%;max-height:280px;object-fit:cover;background:#000}
+.vid div{padding:10px 12px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+</style>
+</head>
+<body>
+<div class="bar"><button class="round" onclick="location.href='family.html'">‹</button></div>
+<div id="none" hidden style="padding-top:120px"><h2>У вас пока нет семьи</h2><button class="save" onclick="location.href='family.html'">Создать или вступить</button></div>
+<div id="fam" hidden>
+<div class="cover" id="cover"></div>
+<img class="a" id="ava" alt="">
+<div><button class="addava" id="addava" hidden onclick="$('afile').click()">📷 Добавить аватарку</button></div>
+<input id="afile" type="file" accept="image/*" hidden onchange="setAvatar()">
+<h1 id="name"></h1>
+<div class="gray" id="subs"></div>
+<div class="actions">
+<button onclick="alert('Эфиры появятся позже')"><i>🎙</i>эфир</button>
+<button onclick="location.href='famchat.html'"><i>💬</i>чат</button>
+<button onclick="copyInvite()"><i>🔗</i>пригласить</button>
+<button onclick="tgl('more')"><i>⋯</i>ещё</button>
+</div>
+<div class="card pad"><small>ссылка-приглашение</small><a id="link" onclick="copyInvite()"></a></div>
+<div class="card pad" id="descCard" hidden><small>описание</small><div id="bioText"></div></div>
+<div class="card">
+<div class="row" onclick="tgl('list')"><span>👥 Участники</span><span><span id="n"></span> ›</span></div>
+<div id="list" hidden></div>
+<div class="row"><span>👤 Подписчики</span><span id="s"></span></div>
+<div class="row"><span>✨ Вайб</span><span id="v"></span></div>
+</div>
+<div class="card">
+<div class="row" onclick="openWin('act')"><span>📊 Активность</span><span>›</span></div>
+<div class="row" id="setrow" hidden onclick="openWin('set')"><span>⚙️ Настройки</span><span>›</span></div>
+</div>
+<div class="card" id="more" hidden><div class="row danger" onclick="leave()">Выйти из семьи</div></div>
+</div>
+<div class="win" id="act" hidden>
+<button class="pill" onclick="closeWin('act')">‹ Назад</button>
+<h2>Активность</h2>
+<input id="vfile" type="file" accept="video/*">
+<input id="vcap" placeholder="Подпись" maxlength="150">
+<button class="save" onclick="publish()">🎬 Опубликовать видео</button>
+<p id="vmsg" class="gray"></p>
+<div class="stats" id="stats"></div>
+<div id="videos"></div>
+</div>
+<div class="win" id="set" hidden>
+<button class="pill" onclick="closeWin('set')">‹ Выйти из настроек</button>
+<h2>Настройки семьи</h2>
+<h3>Название</h3>
+<input id="newName" maxlength="30">
+<button class="save" onclick="rename()">Сохранить название</button>
+<h3>Описание</h3>
+<textarea id="bio" rows="3" maxlength="200"></textarea>
+<button class="save" onclick="saveBio()">Сохранить описание</button>
+<h3>Фон за аватаркой</h3>
+<input id="cfile" type="file" accept="image/*">
+<button class="save" onclick="setCover()">Загрузить фон</button>
+<button class="save g" onclick="clearCover()">Убрать фон</button>
+<h3>Комментарии под постами</h3>
+<label><input type="checkbox" id="cm" onchange="setComments()">Разрешить комментарии</label>
+<h3>Участники</h3><div id="mm" class="empty"></div>
+<h3>Подписчики</h3><div id="ss" class="empty"></div>
+<h3>Заблокированные</h3><div id="bb" class="empty"></div>
+<button class="save g" style="margin-top:24px" onclick="closeWin('set')">Выйти из настроек</button>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const db = supabase.createClient('https://fsctlpjvjphxkwogmwma.supabase.co','sb_publishable_OTDaB-1eoVlv4derkVD7sw_3yGYkJXt');
+const $ = id => document.getElementById(id);
+const pub = p => db.storage.from('avatars').getPublicUrl(p).data.publicUrl;
+const reelUrl = f => db.storage.from('reels').getPublicUrl(f).data.publicUrl;
+const pl = (n, a) => n + ' ' + a[n % 10 === 1 && n % 100 !== 11 ? 0 : [2,3,4].includes(n % 10) && ![12,13,14].includes(n % 100) ? 1 : 2];
+let info;
+const tgl = id => { $(id).hidden = !$(id).hidden; };
+const invite = () => location.origin + location.pathname.replace('myfamily.html', 'family.html') + '#join=' + info.code;
+const rpc = async (fn, args) => {
+  const { error } = await db.rpc(fn, args);
+  if(error){ alert(error.message); return false; }
+  return true;
+};
+function crop(file, W, H){
+  return new Promise((ok, no) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const k = Math.max(W / img.width, H / img.height), w = W / k, h = H / k;
+      c.getContext('2d').drawImage(img, (img.width - w) / 2, (img.height - h) / 2, w, h, 0, 0, W, H);
+      c.toBlob(b => b ? ok(b) : no(new Error('Не удалось обработать фото')), 'image/jpeg', 0.8);
+    };
+    img.onerror = () => no(new Error('Не удалось открыть фото'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function upImage(file, W, H, prefix){
+  const { data } = await db.auth.getSession();
+  const path = data.session.user.id + '/' + prefix + Date.now() + '.jpg';
+  const up = await db.storage.from('avatars').upload(path, await crop(file, W, H), { contentType: 'image/jpeg' });
+  if(up.error) throw up.error;
+  return path;
+}
+async function load(){
+  const r = await db.rpc('family_info');
+  if(r.error){ $('none').hidden = false; $('none').textContent = 'Войдите в профиле. ' + r.error.message; return; }
+  if(!r.data.length){ $('none').hidden = false; return; }
+  info = r.data[0];
+  $('fam').hidden = false;
+  $('name').textContent = info.name;
+  $('subs').textContent = pl(Number(info.subs), ['подписчик','подписчика','подписчиков']);
+  $('s').textContent = info.subs;
+  $('v').textContent = info.vibes;
+  $('link').textContent = invite();
+  $('bioText').textContent = info.bio || '';
+  $('descCard').hidden = !info.bio;
+  $('bio').value = info.bio || '';
+  $('newName').value = info.name;
+  $('cm').checked = info.comments_on;
+  $('setrow').hidden = !info.is_owner;
+  $('addava').hidden = !info.is_owner;
+  if(info.avatar) $('ava').src = pub(info.avatar);
+  if(info.cover) $('cover').style.backgroundImage = 'url("' + pub(info.cover) + '")';
+  const m = await db.rpc('family_members');
+  $('n').textContent = m.data.length;
+  $('list').replaceChildren(...m.data.map(u => {
+    const row = document.createElement('div');
+    row.className = 'mem';
+    const img = document.createElement('img');
+    if(u.avatar) img.src = pub(u.avatar);
+    const t = document.createElement('span');
+    t.textContent = '@' + u.username + (u.is_owner ? ' 👑' : '');
+    row.append(img, t);
+    return row;
+  }));
+}
+function openWin(id){ $(id).hidden = false; document.body.style.overflow = 'hidden'; if(id === 'act') activity(); if(id === 'set') manage(); }
+function closeWin(id){ $(id).hidden = true; document.body.style.overflow = ''; }
+async function setAvatar(){
+  try {
+    const f = $('afile').files[0];
+    if(!f) return;
+    const a = await upImage(f, 400, 400, 'fam-');
+    if(await rpc('update_family', { b: info.bio || '', a })) location.reload();
+  } catch(e) { alert(e.message); }
+}
+async function setCover(){
+  try {
+    const f = $('cfile').files[0];
+    if(!f) return alert('Выберите фото');
+    const c = await upImage(f, 1000, 400, 'cover-');
+    if(await rpc('set_cover', { c })) location.reload();
+  } catch(e) { alert(e.message); }
+}
+async function clearCover(){ if(await rpc('set_cover', { c: null })) location.reload(); }
+async function rename(){ if(await rpc('rename_family', { nm: $('newName').value })) location.reload(); }
+async function saveBio(){ if(await rpc('update_family', { b: $('bio').value, a: null })) location.reload(); }
+async function setComments(){ await rpc('set_comments', { v: $('cm').checked }); }
+async function manage(){
+  const r = await db.rpc('manage_list');
+  const box = { member: $('mm'), sub: $('ss'), blocked: $('bb') };
+  Object.values(box).forEach(b => b.replaceChildren());
+  (r.data || []).forEach(u => {
+    const row = document.createElement('div');
+    row.className = 'mem';
+    const t = document.createElement('span');
+    t.textContent = '@' + u.username;
+    t.style.flex = '1';
+    row.append(t);
+    const act = (label, fn, cls) => {
+      const b = document.createElement('button');
+      b.textContent = label;
+      b.className = 'mini ' + (cls || '');
+      b.onclick = async () => { if(confirm(label + ' @' + u.username + '?') && await rpc(fn, { u: u.username })) manage(); };
+      row.append(b);
+    };
+    if(u.kind === 'member'){ act('Удалить', 'manage_kick'); act('Блок', 'manage_block', 'd'); }
+    if(u.kind === 'sub') act('Блок', 'manage_block', 'd');
+    if(u.kind === 'blocked') act('Разблокировать', 'manage_unblock');
+    box[u.kind].append(row);
+  });
+}
+async function activity(){
+  const r = await db.from('reels').select('id,file,caption,created_at,views').eq('family_id', info.id).order('id', { ascending: false });
+  const list = r.data || [];
+  const views = list.reduce((s, x) => s + Number(x.views), 0);
+  $('stats').replaceChildren(...[['🎬', list.length, 'видео'], ['👁', views, 'просмотров'], ['✨', info.vibes, 'вайб'], ['👤', info.subs, 'подписчиков']].map(([icon, n, label]) => {
+    const d = document.createElement('div');
+    const b = document.createElement('b');
+    b.textContent = icon + ' ' + n;
+    d.append(b, label);
+    return d;
+  }));
+  $('videos').replaceChildren(...list.map(x => {
+    const card = document.createElement('div');
+    card.className = 'vid';
+    const v = document.createElement('video');
+    v.src = reelUrl(x.file); v.controls = true; v.playsInline = true; v.preload = 'metadata';
+    const info2 = document.createElement('div');
+    const t = document.createElement('span');
+    t.textContent = '👁 ' + x.views + ' · ' + new Date(x.created_at).toLocaleDateString('ru') + (x.caption ? ' · ' + x.caption : '');
+    const del = document.createElement('button');
+    del.className = 'mini d';
+    del.textContent = 'Удалить';
+    del.onclick = async () => {
+      if(!confirm('Удалить это видео?')) return;
+      const d = await db.from('reels').delete().eq('id', x.id);
+      if(d.error) return alert(d.error.message);
+      await db.storage.from('reels').remove([x.file]);
+      activity();
+    };
+    info2.append(t, del);
+    card.append(v, info2);
+    return card;
+  }));
+}
+async function publish(){
+  const f = $('vfile').files[0], say = t => $('vmsg').textContent = t;
+  if(!f) return say('Выберите видео');
+  say('Загружаю...');
+  const path = info.id + '/' + Date.now() + '.' + (f.name.split('.').pop() || 'mp4').toLowerCase();
+  const up = await db.storage.from('reels').upload(path, f, { contentType: f.type });
+  if(up.error) return say(up.error.message);
+  const { error } = await db.from('reels').insert({ file: path, caption: $('vcap').value.trim().slice(0, 150) });
+  if(error) return say(error.message);
+  $('vfile').value = ''; $('vcap').value = '';
+  say('Опубликовано ✅');
+  activity();
+}
+function copyInvite(){
+  navigator.clipboard.writeText(invite()).then(() => alert('Ссылка скопирована'), () => prompt('Скопируйте ссылку', invite()));
+}
+async function leave(){
+  if(!confirm('Выйти из семьи?')) return;
+  if(await rpc('leave_family')) location.href = 'family.html';
+}
+load();
+</script>
+<script src="tabs.js"></script>
+</body>
+</html>

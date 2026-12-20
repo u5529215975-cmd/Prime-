@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Семья</title>
+<style>
+body{margin:0;padding:calc(env(safe-area-inset-top,0px) + 86px) 14px 90px;background:#000;color:#fff;font:16px -apple-system,sans-serif}
+.top{position:fixed;top:0;left:0;right:0;z-index:5;padding:calc(env(safe-area-inset-top,0px) + 10px) 14px 10px;background:linear-gradient(#000 70%,transparent);text-align:center}
+.top b{display:block;font-size:20px}
+.top small{color:#8a8a8e}
+#plus{position:absolute;right:14px;top:calc(env(safe-area-inset-top,0px) + 8px);width:44px;height:44px;border:0;border-radius:50%;background:rgba(44,44,48,.92);color:#fff;font-size:26px;padding:0}
+.f{background:#1c1c1e;border-radius:18px;padding:14px 16px;margin-top:10px}
+.f p{margin:8px 0}
+.f button{border:0;border-radius:12px;padding:10px 14px;margin:4px 6px 0 0;background:#00adb5;color:#fff;font-size:15px;font-weight:600}
+.sheet{position:fixed;inset:0;z-index:40;background:rgba(0,0,0,.6);display:flex;align-items:flex-end}
+.sheet[hidden]{display:none}
+.sheet>div{width:100%;box-sizing:border-box;background:#17212b;border-radius:18px 18px 0 0;padding:18px 16px 30px}
+.sheet input{box-sizing:border-box;width:100%;padding:13px;margin:6px 0;border:0;border-radius:12px;background:#242f3d;color:#fff;font-size:16px}
+.sheet button{width:100%;border:0;border-radius:12px;padding:13px;margin:6px 0 14px;background:#00adb5;color:#fff;font-size:16px;font-weight:600}
+.sheet button.x{background:#242f3d;margin-bottom:0}
+#msg{text-align:center;color:#ff8a80}
+</style>
+</head>
+<body>
+<div class="top"><b>Семья</b><small>Всегда в прайме</small><button id="plus" onclick="$('sheet').hidden = false">＋</button></div>
+<div id="list"></div>
+<div class="sheet" id="sheet" hidden onclick="if(event.target===this)this.hidden=true"><div>
+<input id="name" placeholder="Название новой семьи">
+<button onclick="call('create_family',{n:val('name')})">Создать семью</button>
+<input id="code" placeholder="Код приглашения">
+<button onclick="call('join_family',{c:val('code')})">Вступить</button>
+<p id="msg"></p>
+<button class="x" onclick="$('sheet').hidden = true">Закрыть</button>
+</div></div>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const db = supabase.createClient('https://fsctlpjvjphxkwogmwma.supabase.co','sb_publishable_OTDaB-1eoVlv4derkVD7sw_3yGYkJXt');
+const $ = id => document.getElementById(id);
+const val = id => $(id).value.trim();
+function add(parent, tag, text){
+  const e = document.createElement(tag); e.textContent = text; parent.append(e); return e;
+}
+async function call(fn, args){
+  const { error } = await db.rpc(fn, args);
+  $('msg').textContent = error ? 'Ошибка: ' + error.message : '';
+  if(!error){ $('sheet').hidden = true; load(); }
+}
+async function load(){
+  const { data, error } = await db.rpc('rating');
+  if(error){ $('list').textContent = 'Войдите в профиле. ' + error.message; return; }
+  $('list').replaceChildren();
+  data.forEach((f, i) => {
+    const card = add($('list'), 'div', ''); card.className = 'f';
+    card.style.cursor = 'pointer';
+    card.onclick = e => { if(e.target.tagName !== 'BUTTON') location.href = 'famchat.html?f=' + f.id; };
+    add(card, 'b', (i + 1) + '. ' + f.name);
+    add(card, 'p', '👥 ' + f.people + '/10 · ✨ ' + f.vibes + ' · подписчиков: ' + f.subs);
+    if(f.code){ add(card, 'p', 'Ваша семья'); return; }
+    add(card, 'button', '+вайб').onclick = () => call('toggle_mark', {f:f.id, k:'vibe'});
+    add(card, 'button', 'Подписка').onclick = () => call('toggle_mark', {f:f.id, k:'sub'});
+  });
+}
+load();
+const j = location.hash.match(/^#join=(\w+)/);
+if(j && confirm('Вступить в семью по приглашению?')) call('join_family', {c:j[1]});
+</script>
+<script src="tabs.js"></script>
+<script src="theme.js"></script>
+</body>
+</html>

@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Профиль</title>
+<style>
+body{margin:0;padding:20px;background:#0e1621;color:#fff;font:16px -apple-system,sans-serif;text-align:center}
+input,button{box-sizing:border-box;width:100%;padding:13px;margin-top:8px;border:0;border-radius:12px;font-size:16px}
+input{background:#242f3d;color:#fff}
+button{background:#00adb5;color:#fff;font-weight:600}
+#ava{width:110px;height:110px;border-radius:50%;object-fit:cover;background:#242f3d}
+</style>
+</head>
+<body>
+<div id="me" hidden>
+<img id="ava" alt="">
+<h2 id="nick"></h2>
+<input id="file" type="file" accept="image/*">
+<input id="bio" placeholder="О себе" maxlength="150">
+<button onclick="save()">Сохранить</button>
+<button onclick="logout()">Выйти из этого аккаунта</button>
+</div>
+<div id="reel" hidden>
+<h3>Видео в ленту</h3>
+<input id="vfile" type="file" accept="video/*">
+<input id="vcap" placeholder="Подпись" maxlength="150">
+<button onclick="publish()">🎬 Опубликовать от имени семьи</button>
+<p id="vmsg"></p>
+</div>
+<div id="reel" hidden>
+<h3>Видео в ленту</h3>
+<input id="vfile" type="file" accept="video/*">
+<input id="vcap" placeholder="Подпись" maxlength="150">
+<button onclick="publish()">🎬 Опубликовать от имени семьи</button>
+<p id="vmsg"></p>
+</div>
+<h3>Аккаунты</h3>
+<div id="list"></div>
+<input id="email" type="email" placeholder="Email">
+<input id="pass" type="password" placeholder="Пароль">
+<button onclick="login('signInWithPassword')">Добавить (войти)</button>
+<button onclick="login('signUp')">Создать новый</button>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const db = supabase.createClient('https://fsctlpjvjphxkwogmwma.supabase.co','sb_publishable_OTDaB-1eoVlv4derkVD7sw_3yGYkJXt');
+const $ = id => document.getElementById(id);
+const read = () => JSON.parse(localStorage.getItem('vibe_accounts') || '{}');
+const write = a => localStorage.setItem('vibe_accounts', JSON.stringify(a));
+let user;
+function keep(s){
+  const a = read();
+  a[s.user.email] = {access_token:s.access_token, refresh_token:s.refresh_token};
+  write(a);
+}
+db.auth.onAuthStateChange((e, s) => { if(s) keep(s); });
+async function login(action){
+  const { data, error } = await db.auth[action]({email:$('email').value.trim(), password:$('pass').value});
+  if(error) return alert(error.message);
+  keep(data.session);
+  location.href = 'index.html';
+}
+function shrink(file){
+  return new Promise((ok, no) => {
+    const img = new Image();
+    img.onload = () => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 400;
+      const s = Math.min(img.width, img.height);
+      c.getContext('2d').drawImage(img, (img.width-s)/2, (img.height-s)/2, s, s, 0, 0, 400, 400);
+      c.toBlob(b => b ? ok(b) : no(new Error('Не удалось сжать фото')), 'image/jpeg', 0.8);
+    };
+    img.onerror = () => no(new Error('Не удалось открыть фото'));
+    img.src = URL.createObjectURL(file);
+  });
+}
+async function save(){
+  const button = document.querySelector('#me button');
+  button.disabled = true; button.textContent = 'Загружаю...';
+  try {
+    const change = {bio:$('bio').value.trim()};
+    const f = $('file').files[0];
+    if(f){
+      const path = user.id + '/' + Date.now() + '.jpg';
+      const up = await db.storage.from('avatars').upload(path, await shrink(f), {contentType:'image/jpeg'});
+      if(up.error) throw up.error;
+      change.avatar = path;
+    }
+    const { error } = await db.from('profiles').update(change).eq('id', user.id);
+    if(error) throw error;
+    location.reload();
+  } catch(e) {
+    alert(e.message);
+    button.disabled = false; button.textContent = 'Сохранить';
+  }
+}
+async function logout(){
+  const a = read(); delete a[user.email]; write(a);
+  await db.auth.signOut({scope:'local'});
+  location.reload();
+}
+async function start(){
+  const { data } = await db.auth.getSession();
+  if(data.session){
+    user = data.session.user; keep(data.session);
+    const p = (await db.from('profiles').select().eq('id', user.id).maybeSingle()).data;
+    if(p){
+      $('me').hidden = false;
+      $('nick').textContent = '@' + p.username;
+      $('bio').value = p.bio || '';
+      if(p.avatar) $('ava').src = db.storage.from('avatars').getPublicUrl(p.avatar).data.publicUrl;
+    }
+  }
+  for(const [mail, s] of Object.entries(read())){
+    const b = document.createElement('button');
+    b.textContent = (user && user.email === mail ? '✓ ' : '') + mail;
+    b.onclick = async () => {
+      const { error } = await db.auth.setSession(s);
+      if(error) alert('Войдите в ' + mail + ' заново'); else location.reload();
+    };
+    $('list').append(b);
+  }
+}
+start();
+</script>
+<script>
+db.rpc('my_family').then(r => { if(r.data) $('reel').hidden = false; });
+async function publish(){
+  const f = $('vfile').files[0], say = t => $('vmsg').textContent = t;
+  if(!f) return say('Выберите видео');
+  say('Загружаю...');
+  const fam = (await db.rpc('my_family')).data;
+  if(!fam) return say('Видео могут выкладывать только участники семьи');
+  const path = fam + '/' + Date.now() + '.' + (f.name.split('.').pop() || 'mp4').toLowerCase();
+  const up = await db.storage.from('reels').upload(path, f, {contentType:f.type});
+  if(up.error) return say(up.error.message);
+  const { error } = await db.from('reels').insert({file:path, caption:$('vcap').value.trim().slice(0,150)});
+  if(error) return say(error.message);
+  $('vfile').value = ''; $('vcap').value = '';
+  say('Опубликовано в ленте ✅');
+}
+</script>
+<script src="tabs.js"></script><script src="theme.js"></script></body>
+</html>
