@@ -34,7 +34,7 @@ const counted = new Set();
 function say(t){
   $('msg').textContent = t;
   clearTimeout(say.t);
-  if(t) say.t = setTimeout(() => $('msg').textContent = '', 3500);
+  if(t) say.t = setTimeout(() => $('msg').textContent = '', 12000);
 }
 const src = r => db.storage.from('reels').getPublicUrl(r.file).data.publicUrl;
 const io = new IntersectionObserver(es => es.forEach(e => {
