@@ -16,30 +16,45 @@ html body.feed{padding:0!important}
 .side .on{color:#4fd1d9}
 .cap{position:absolute;left:12px;right:90px;bottom:20px;text-shadow:0 1px 4px #000}
 .cap b{cursor:pointer}
+#snd{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:6;border:0;border-radius:20px;padding:8px 14px;background:rgba(0,0,0,.5);color:#fff;font-size:18px}
 #msg{position:fixed;top:60px;left:0;right:0;text-align:center;z-index:5;pointer-events:none;color:#ff8a80;text-shadow:0 1px 4px #000}
 .sheet{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:flex-end}
-.sheet div{width:100%;background:#17212b;border-radius:18px 18px 0 0;padding:16px 16px 28px}
+.sheet div{width:100%;max-height:70vh;overflow:auto;background:#17212b;border-radius:18px 18px 0 0;padding:16px 16px 28px;box-sizing:border-box}
 .sheet button{display:block;width:100%;margin-top:8px;padding:14px;border:0;border-radius:12px;background:#242f3d;color:#fff;font-size:16px}
 </style>
 </head>
 <body class="feed">
+<button id="snd" onclick="setSound(!soundOn)">🔇</button>
 <div id="msg"></div>
 <div id="feed"></div>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const db = supabase.createClient('https://fsctlpjvjphxkwogmwma.supabase.co','sb_publishable_OTDaB-1eoVlv4derkVD7sw_3yGYkJXt');
 const $ = id => document.getElementById(id);
-let me = null, family = null, soundOn = false;
+let me = null, family = null, soundOn = false, cur = null;
 const counted = new Set();
 function say(t){
   $('msg').textContent = t;
   clearTimeout(say.t);
   if(t) say.t = setTimeout(() => $('msg').textContent = '', 12000);
 }
+function setSound(on){
+  soundOn = on;
+  $('snd').textContent = on ? '🔊' : '🔇';
+  document.querySelectorAll('video').forEach(v => {
+    v.muted = !on;
+    if(on){
+      const p = v.play();
+      if(p) p.then(() => { if(v !== cur) v.pause(); }).catch(() => {});
+    }
+  });
+  say(on ? '🔊 Звук включён' : '🔇 Звук выключен');
+}
 const src = r => db.storage.from('reels').getPublicUrl(r.file).data.publicUrl;
 const io = new IntersectionObserver(es => es.forEach(e => {
   const v = e.target.querySelector('video');
   if(e.isIntersecting){
+    cur = v;
     v.muted = !soundOn;
     v.play().catch(() => { v.muted = true; v.play().catch(() => {}); });
     if(!counted.has(e.target.id)){
@@ -64,11 +79,7 @@ function card(r){
   const v = document.createElement('video');
   v.src = src(r); v.loop = true; v.muted = !soundOn; v.preload = 'auto';
   v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
-  v.onclick = () => {
-    soundOn = !soundOn;
-    document.querySelectorAll('video').forEach(x => x.muted = !soundOn);
-    say(soundOn ? '🔊 Звук включён' : '🔇 Звук выключен');
-  };
+  v.onclick = () => setSound(!soundOn);
   const side = document.createElement('div');
   side.className = 'side';
   side.append(
@@ -119,14 +130,39 @@ function sharing(r){
     b.onclick = () => { sheet.remove(); fn(); };
     box.append(b);
   };
-  add('💬 Другу в личные сообщения', async () => {
-    if(!me) return say('Войдите в профиле');
-    const nick = (prompt('@ник друга') || '').trim().toLowerCase().replace(/^@/, '');
-    if(!nick) return;
-    const p = await db.from('profiles').select('id').eq('username', nick).maybeSingle();
-    if(!p.data) return say('Такого ника нет');
-    const { error } = await db.from('messages').insert({ recipient: p.data.id, body: link });
-    say(error ? error.message : 'Отправлено');
+  add('💬 Отправить в чат', async () => {
+    if(!me) return say('Сначала войдите в аккаунт (вкладка Чаты)');
+    const { data } = await db.from('messages').select('sender,recipient').order('id', { ascending: false }).limit(100);
+    const ids = [...new Set((data || []).map(m => m.sender === me.id ? m.recipient : m.sender))].slice(0, 12);
+    const list = document.createElement('div');
+    list.className = 'sheet';
+    const box2 = document.createElement('div');
+    list.append(box2);
+    list.onclick = e => { if(e.target === list) list.remove(); };
+    const send = async (id, label) => {
+      const { error } = await db.from('messages').insert({ recipient: id, body: link });
+      list.remove();
+      say(error ? error.message : 'Отправлено: ' + label);
+    };
+    if(ids.length){
+      const ps = await db.from('profiles').select('id,username,display_name').in('id', ids);
+      ids.map(id => (ps.data || []).find(u => u.id === id)).filter(Boolean).forEach(u => {
+        const b = document.createElement('button');
+        b.textContent = (u.display_name || u.username) + ' (@' + u.username + ')';
+        b.onclick = () => send(u.id, u.username);
+        box2.append(b);
+      });
+    }
+    const find = document.createElement('button');
+    find.textContent = '🔎 Найти по @юзернейму';
+    find.onclick = async () => {
+      const nick = (prompt('@юзернейм') || '').trim().toLowerCase().replace(/^@/, '');
+      if(!nick) return;
+      const p = await db.from('profiles').select('id').eq('username', nick).maybeSingle();
+      if(p.data) send(p.data.id, nick); else { list.remove(); say('Такого @юзернейма нет'); }
+    };
+    box2.append(find);
+    document.body.append(list);
   });
   add('👨‍👩‍👧 В чат моей семьи', async () => {
     if(!me || !family) return say('Для этого нужна ваша семья');
